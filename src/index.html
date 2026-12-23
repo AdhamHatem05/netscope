@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>NetScope</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M3 9a15 15 0 0 1 18 0"></path>
+                    <path d="M6.5 13a10 10 0 0 1 11 0"></path>
+                    <path d="M10 17a5 5 0 0 1 4 0"></path>
+                    <circle cx="12" cy="20" r="1.1" fill="currentColor" stroke="none"></circle>
+                </svg>
+            </span>
+            <span class="brand-name">NetScope</span>
+            <span class="brand-sub">home network</span>
+        </div>
+        <div class="net-chip" id="netChip">
+            <span class="mono" id="netSubnet">not scanned yet</span>
+            <span class="sep"></span>
+            <span class="mono dim" id="netGateway">gateway —</span>
+        </div>
+        <div class="top-actions">
+            <button class="btn btn-ghost" id="routerToggle" type="button">Router</button>
+            <button class="btn btn-primary" id="scanBtn" type="button">Scan network</button>
+        </div>
+    </header>
+
+    <main class="layout">
+        <section class="panel devices">
+            <div class="panel-head">
+                <h2>Devices</h2>
+                <div class="counts" id="counts"></div>
+            </div>
+            <div class="progress" id="progress" hidden>
+                <div class="progress-bar"><span id="progressFill"></span></div>
+                <span class="mono dim" id="progressText"></span>
+            </div>
+            <div class="table-wrap">
+                <table class="devices-table">
+                    <thead>
+                        <tr>
+                            <th class="col-name">Name</th>
+                            <th class="col-ip">IP</th>
+                            <th class="col-mac">MAC</th>
+                            <th class="col-vendor">Vendor</th>
+                            <th class="col-type">Type</th>
+                            <th class="col-model">Model</th>
+                            <th class="col-actions"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="deviceRows">
+                        <tr class="empty-row"><td colspan="7">Press Scan network to look for devices.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="panel-foot">
+                <span class="mono dim" id="scanMeta">—</span>
+                <span class="warn" id="warnings"></span>
+            </div>
+        </section>
+
+        <aside class="panel side" id="sidePanel">
+            <div class="side-tabs">
+                <button class="tab is-active" data-tab="device" type="button">Device</button>
+                <button class="tab" data-tab="router" type="button">Router</button>
+            </div>
+
+            <div class="tab-body" id="deviceTab">
+                <p class="empty" id="deviceEmpty">Pick a device to see what NetScope actually read about it.</p>
+                <div id="deviceDetail" hidden>
+                    <h3 id="detailName">—</h3>
+                    <p class="mono dim" id="detailIp">—</p>
+                    <dl class="facts" id="detailFacts"></dl>
+                    <h4>What this is based on</h4>
+                    <ul class="evidence" id="detailEvidence"></ul>
+                    <div class="row-actions" id="detailActions"></div>
+                </div>
+            </div>
+
+            <div class="tab-body" id="routerTab" hidden>
+                <div class="router-state" id="routerState">
+                    <p class="empty">No router connected yet.</p>
+                </div>
+                <form id="routerForm" class="form">
+                    <label>Router address
+                        <input type="text" id="routerHost" placeholder="192.168.1.1" autocomplete="off" spellcheck="false">
+                    </label>
+                    <label>Username
+                        <input type="text" id="routerUser" placeholder="admin" autocomplete="off" spellcheck="false">
+                    </label>
+                    <label>Password
+                        <input type="password" id="routerPass" placeholder="saved on this PC" autocomplete="off">
+                    </label>
+                    <p class="hint" id="routerHint">The password is kept on this computer only, in the app's own settings.</p>
+                    <div class="form-actions">
+                        <button class="btn btn-primary" id="routerConnect" type="submit">Connect</button>
+                        <button class="btn btn-ghost" id="routerForget" type="button">Forget</button>
+                    </div>
+                </form>
+                <div class="router-notes" id="routerNotes"></div>
+            </div>
+        </aside>
+    </main>
+
+    <footer class="statusbar">
+        <span class="mono dim" id="statusLeft">Ready</span>
+        <span class="mono dim" id="statusRight"></span>
+    </footer>
+</div>
+
+<div class="modal" id="confirmModal" hidden>
+    <div class="modal-card">
+        <h3 id="confirmTitle">Block this device?</h3>
+        <p id="confirmBody"></p>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" id="confirmCancel" type="button">Cancel</button>
+            <button class="btn btn-danger" id="confirmOk" type="button">Block</button>
+        </div>
+    </div>
+</div>
+
+<script src="renderer.js"></script>
+</body>
+</html>

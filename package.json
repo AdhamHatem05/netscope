@@ -1,0 +1,23 @@
+{
+  "name": "netscope",
+  "productName": "NetScope",
+  "version": "1.0.0",
+  "description": "See every device on your home wifi, and cut one off.",
+  "main": "main.js",
+  "author": "Adham Hatem",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "scan": "node tools/scan-cli.js",
+    "pack:win": "electron-packager . NetScope --platform=win32 --arch=x64 --out=dist --overwrite --icon=build/icon.ico --asar --prune=true"
+  },
+  "dependencies": {
+    "multicast-dns": "^7.2.5"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-packager": "^17.1.2",
+    "resedit": "^3.1.1"
+  }
+}
