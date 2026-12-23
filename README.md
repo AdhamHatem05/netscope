@@ -75,3 +75,33 @@ src/net/router/       detection, HTTP session, vendor adapters
 data/oui.csv          the IEEE OUI database
 tools/                command line scanner and a mock-router test
 ```
+
+## Huawei / Vodafone Egypt ONT support (1.0.1)
+
+The Huawei adapter is written against the request sequence Huawei ONT web UIs
+actually use, including the Vodafone Egypt HG8245H / HG8546M pages:
+
+- Sign-in: `GET /`, `POST /asp/GetRandCount.asp` for a one-time token, then
+  `POST /login.cgi` with `UserName`, `PassWord`, `Language` and `x.X_HW_Token`.
+  The bbsp (Vodafone/newer) firmware takes the password base64-encoded and does
+  not hash it; some firmware hashes it with SHA-256 of password and token, so
+  both are tried and the variant that worked is reported.
+- Block list: read from `html/bbsp/macfilter/macfilter.asp` (entries appear as
+  `stMacFilter(domain, mac, alias)` calls, with `enableFilter` and `Mode` flags),
+  written through `html/bbsp/macfilter/add.cgi` and `del.cgi` with the
+  `RequestFile=html/bbsp/macfilter/macfilter.asp` query parameter kept literal.
+- NetScope refuses to block when MAC filtering is switched off, or when the
+  router is in whitelist mode, because either case would change what happens to
+  every other device. It says so instead of pretending the block worked.
+- The older ssmp UI (`html/ssmp/...`) is still tried, using the generic form fill.
+
+Tested against mock firmware that reproduces these pages and calls
+(`tools/hg-test.js`), not against a real Vodafone box.
+
+## The dots and badges
+
+- teal dot: this PC. amber dot: the router. grey dot: any other device. The dot
+  is a role, not a status; NetScope does not track online or offline.
+- `read`: the value came from the device or the network itself. `from name` /
+  `from vendor`: the type was inferred. `guess`: nothing supports a type.
+  `blocked`: the address is in the router's block list.

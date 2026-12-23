@@ -93,12 +93,17 @@ function render() {
                     else name = 'Unknown device';
                 }
                 const dotClass = d.isSelf ? 'self' : d.isRouter ? 'router' : '';
+                const dotTitle = d.isSelf
+                    ? 'This PC: the computer running NetScope'
+                    : d.isRouter
+                        ? 'Router: the gateway this network uses'
+                        : 'Other device on the network. The dot is not a status: NetScope does not track online or offline.';
                 const action = d.isRouter || d.isSelf
                     ? ''
                     : `<button class="btn btn-ghost btn-sm" data-act="${isBlocked ? 'unblock' : 'block'}" data-mac="${esc(d.mac || '')}">${isBlocked ? 'Unblock' : 'Block'}</button>`;
                 return `<tr data-ip="${esc(d.ip)}" class="${state.selected === d.ip ? 'is-selected' : ''} ${isBlocked ? 'is-blocked' : ''}">
                     <td class="col-name"><div class="name-cell">
-                        <span class="dot ${dotClass}"></span>
+                        <span class="dot ${dotClass}" title="${esc(dotTitle)}"></span>
                         <span class="name-text">${esc(name)}</span>
                         ${d.isSelf ? '<span class="tag read">this pc</span>' : ''}
                         ${d.isRouter ? '<span class="tag">router</span>' : ''}
@@ -171,6 +176,15 @@ function renderRouter() {
         if (r.lastError) lines.push(`<p class="bad" style="margin-top:6px">${esc(r.lastError)}</p>`);
         if (r.connected) {
             lines.push(`<p style="margin-top:6px">${r.capabilities && r.capabilities.block ? 'Blocking is available.' : 'Blocking is not available on this router from this build.'}</p>`);
+            if (r.macFilter) {
+                const f = r.macFilter;
+                const stateText = f.enabled === true
+                    ? `MAC filtering is on, in ${f.mode || 'blacklist'} mode.`
+                    : f.enabled === false
+                        ? 'MAC filtering is switched off on the router, so a blocked address would not actually be cut off. Turn it on in the router page, in blacklist mode.'
+                        : 'NetScope could not read whether MAC filtering is on.';
+                lines.push(`<p class="dim" style="margin-top:4px">${esc(stateText)}</p>`);
+            }
             lines.push(`<p class="mono dim" style="margin-top:4px">${(r.blocked || []).length} MAC address(es) in the router filter list</p>`);
         }
     }

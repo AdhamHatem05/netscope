@@ -15,6 +15,8 @@ const state = {
     capabilities: { block: false },
     blocked: [],
     filterPage: null,
+    macFilter: null,
+    loginVariant: null,
     lastError: null,
     notes: [],
     detectedAt: null,
@@ -32,6 +34,8 @@ function publicState() {
         adapterId: state.adapterId,
         capabilities: state.capabilities,
         blocked: state.blocked,
+        macFilter: state.macFilter,
+        loginVariant: state.loginVariant,
         lastError: state.lastError,
         notes: state.notes,
         detectedAt: state.detectedAt,
@@ -67,11 +71,33 @@ function pickMacForm(page, adapter) {
 }
 
 async function refreshBlocked() {
+    if (ctx && ctx.adapter && typeof ctx.adapter.readFilter === 'function') {
+        const f = await ctx.adapter.readFilter(ctx);
+        if (!f) {
+            state.capabilities = { block: false };
+            state.filterPage = null;
+            state.blocked = [];
+            state.macFilter = null;
+            return { ok: false, reason: 'no MAC filter page found on this router' };
+        }
+        state.filterPage = f.url;
+        state.macFilter = { enabled: f.enabled, mode: f.mode, family: f.family, page: f.url };
+        state.blocked = f.macs;
+        if (f.enabled === false) {
+            state.capabilities = { block: false, reason: 'MAC filtering is switched off on the router' };
+        } else if (f.mode === 'whitelist') {
+            state.capabilities = { block: false, reason: 'the router is in whitelist mode' };
+        } else {
+            state.capabilities = { block: true };
+        }
+        return { ok: true, blocked: f.macs, canBlock: state.capabilities.block, filter: f };
+    }
     const page = await fetchFilterPage();
     if (!page) {
         state.capabilities = { block: false };
         state.filterPage = null;
         state.blocked = [];
+        state.macFilter = null;
         return { ok: false, reason: 'no MAC filter page found on this router' };
     }
     state.filterPage = page.url;
@@ -122,6 +148,8 @@ async function connect(creds) {
         return publicState();
     }
     state.connected = true;
+    state.loginVariant = ctx.loginVariant || null;
+    if (ctx.loginVariant) state.notes.push(`Signed in with the ${ctx.loginVariant} login the firmware uses.`);
     const listed = await refreshBlocked();
     if (!listed.ok) state.lastError = `${adapter.label}: signed in, but ${listed.reason}.`;
     else if (!listed.canBlock) state.lastError = `${adapter.label}: signed in, but ${state.capabilities.reason}.`;
@@ -134,6 +162,34 @@ async function applyBlocked(mac, wantBlocked) {
     if (!state.connected || !ctx || !state.capabilities.block) {
         return { ok: false, error: state.lastError || 'Not connected to a router that can block devices.' };
     }
+    if (ctx.adapter && typeof ctx.adapter.applyBlock === 'function') {
+        const filter = await ctx.adapter.readFilter(ctx);
+        const applied = await ctx.adapter.applyBlock(ctx, clean, aliasOf(clean), wantBlocked, filter);
+        if (applied && applied.unsupported) {
+            return applyBlockedWithForm(clean, wantBlocked);
+        }
+        if (!applied.ok) {
+            if (applied.filter) state.macFilter = { enabled: applied.filter.enabled, mode: applied.filter.mode, family: applied.filter.family, page: applied.filter.url };
+            return { ok: false, error: applied.error };
+        }
+        const after = await refreshBlocked();
+        const present = (after.blocked || []).includes(clean);
+        if (wantBlocked && !present) {
+            return { ok: false, verified: false, error: 'The router accepted the request but the address is not in its block list, so nothing was changed.' };
+        }
+        if (!wantBlocked && present) {
+            return { ok: false, verified: false, error: 'The router accepted the request but the address is still in its block list.' };
+        }
+        return { ok: true, verified: true, blocked: after.blocked };
+    }
+    return applyBlockedWithForm(clean, wantBlocked);
+}
+
+function aliasOf(mac) {
+    return (state.deviceAliases && state.deviceAliases[mac]) || '';
+}
+
+async function applyBlockedWithForm(clean, wantBlocked) {
     const page = await fetchFilterPage();
     const form = pickMacForm(page, ctx.adapter);
     if (!form) return { ok: false, error: 'The router filter page changed and no longer has a form this build can fill.' };

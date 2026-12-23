@@ -60,6 +60,15 @@
                     </tbody>
                 </table>
             </div>
+            <div class="legend" id="legend">
+                <span class="legend-item" title="This PC: the computer running NetScope"><span class="dot self"></span>this PC</span>
+                <span class="legend-item" title="Router: the gateway this network uses"><span class="dot router"></span>router</span>
+                <span class="legend-item" title="Any other device on the network. The dot is not a status: NetScope does not track online or offline, it lists what answered the last scan."><span class="dot"></span>other device</span>
+                <span class="legend-gap"></span>
+                <span class="legend-item" title="The value was read from the device or the network itself"><span class="tag read">read</span>read from the device</span>
+                <span class="legend-item" title="The type was inferred from the device name or its MAC vendor, not read"><span class="tag">from name</span>inferred</span>
+                <span class="legend-item" title="This address is in the router's block list"><span class="tag blocked">blocked</span>in the router block list</span>
+            </div>
             <div class="panel-foot">
                 <span class="mono dim" id="scanMeta">—</span>
                 <span class="warn" id="warnings"></span>

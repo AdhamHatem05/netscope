@@ -157,6 +157,19 @@ button { font: inherit; color: inherit; }
 .tag.blocked { color: #f0a3ad; border-color: rgba(224, 89, 107, 0.45); }
 .muted { color: var(--ink-3); }
 
+.legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 6px 12px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-3);
+    font-size: 11px;
+}
+.legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.legend-gap { flex: 1 1 auto; min-width: 8px; }
+
 .panel-foot {
     display: flex;
     align-items: center;

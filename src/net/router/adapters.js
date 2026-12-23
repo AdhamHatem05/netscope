@@ -9,37 +9,8 @@ function sha256(buf) {
     return crypto.createHash('sha256').update(buf).digest();
 }
 
-// --- Huawei / Vodafone HG-series ONT -------------------------------------
-const huawei = {
-    id: 'huawei',
-    label: 'Huawei ONT',
-    async login(ctx, creds) {
-        const tokenRes = await request(`${ctx.baseUrl}asp/GetRandCount.asp`, { jar: ctx.jar });
-        let token = '';
-        if (tokenRes.ok && tokenRes.body) {
-            const m = tokenRes.body.match(/var\s+RandomCode\s*=\s*["']?([^"';]+)/i) || tokenRes.body.match(/^([A-Za-z0-9]{6,})$/);
-            token = m ? m[1].trim() : tokenRes.body.trim().slice(0, 64);
-        }
-        const digest = b64(sha256(Buffer.from(`${creds.password}${token}`, 'utf8')));
-        const body = formEncode({
-            UserName: creds.username,
-            PassWord: digest,
-            Language: 'english',
-            'x.X_HW_Token': token,
-        });
-        const res = await request(`${ctx.baseUrl}login.cgi`, {
-            method: 'POST',
-            jar: ctx.jar,
-            body,
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        });
-        const text = textOf(res.body || '');
-        const ok = res.ok && !/incorrect|invalid|error|failed|خطأ/i.test(text) && !/login\.asp/i.test(res.url || '');
-        return { ok, token, detail: ok ? 'signed in' : 'the router rejected the sign-in' };
-    },
-    pages: ['html/bbsp/wlanmacfilter/wlanmacfilter.asp', 'html/ssmp/wlanmacfilter/wlanmacfilter.asp', 'html/bbsp/macfilter/macfilter.asp'],
-    macField: /mac/i,
-};
+// --- Huawei / Vodafone HG-series ONT (see huawei.js) --------------------
+const huawei = require('./huawei');
 
 // --- ZTE ZXHN / F-series --------------------------------------------------
 const zte = {
