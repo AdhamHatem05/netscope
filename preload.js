@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('kashif', {
     routerConnect: (creds) => ipcRenderer.invoke('router:connect', creds),
     routerBlock: (mac) => ipcRenderer.invoke('router:block', mac),
     routerUnblock: (mac) => ipcRenderer.invoke('router:unblock', mac),
+    routerClients: () => ipcRenderer.invoke('router:clients'),
     routerForget: () => ipcRenderer.invoke('router:forget'),
     settings: () => ipcRenderer.invoke('settings:get'),
     saveRouter: (cfg) => ipcRenderer.invoke('settings:saveRouter', cfg),

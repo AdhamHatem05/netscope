@@ -1,7 +1,7 @@
 {
   "name": "netscope",
   "productName": "NetScope",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "See every device on your home wifi, and cut one off.",
   "main": "main.js",
   "author": "Adham Hatem",

@@ -405,6 +405,80 @@ async function applyBlock(ctx, mac, alias, wantBlocked, filter) {
         : applyBlockAsp(ctx, mac, alias, wantBlocked, filter);
 }
 
+
+// --- the router's own list of connected clients ----------------------------
+// When the app is signed in, the router already knows every device it has
+// leased an address to, often with the name the device gave it. That is a
+// better name source than reverse DNS on a home network.
+const CLIENT_PATHS = ['api/ntwk/lan_host.json', 'api/ntwk/hostinfo.json', 'api/system/HostInfo.json', 'api/ntwk/lan_host'];
+const IP_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
+const MAC_RE = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i;
+
+function collectClients(value, out) {
+    if (!value || typeof value !== 'object') return out;
+    if (Array.isArray(value)) {
+        value.forEach((v) => collectClients(v, out));
+        return out;
+    }
+    const ip = Object.values(value).find((v) => typeof v === 'string' && IP_RE.test(v));
+    const mac = Object.values(value).find((v) => typeof v === 'string' && MAC_RE.test(v));
+    if (ip && mac) {
+        const name = Object.entries(value).find(([k, v]) => typeof v === 'string' && !IP_RE.test(v) && !MAC_RE.test(v) && /name|host|alias|device/i.test(k));
+        out.push({ ip, mac: mac.toLowerCase().replace(/-/g, ':'), hostname: name ? name[1] : null });
+    }
+    Object.values(value).forEach((v) => collectClients(v, out));
+    return out;
+}
+
+async function listClientsJson(ctx) {
+    for (const path of CLIENT_PATHS) {
+        const url = new URL(path, ctx.baseUrl);
+        if (ctx.csrf) {
+            url.searchParams.set('csrf_param', ctx.csrf.csrf_param);
+            url.searchParams.set('csrf_token', ctx.csrf.csrf_token);
+        }
+        const res = await request(url.toString(), { jar: ctx.jar, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const json = unwrapJson(res.body);
+        if (!json) continue;
+        const clients = collectClients(json, []);
+        if (clients.length) return clients;
+    }
+    return [];
+}
+
+async function listClientsAsp(ctx) {
+    const res = await request(`${ctx.baseUrl}html/bbsp/userdevinfo/getuserdevinfo.asp`, {
+        method: 'POST',
+        jar: ctx.jar,
+        headers: { Referer: ctx.baseUrl, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: '',
+    });
+    const body = res.body || '';
+    const out = [];
+    const re = /stUserDevInfo\w*\(([^)]*)\)/g;
+    let m;
+    while ((m = re.exec(body))) {
+        const args = (m[1].match(/'[^']*'|"[^"]*"/g) || []).map((a) => decodeHexEscapes(a.slice(1, -1)));
+        const ip = args.find((a) => IP_RE.test(a));
+        const mac = args.find((a) => MAC_RE.test(a));
+        if (!ip || !mac) continue;
+        const name = args.find((a) => a && !IP_RE.test(a) && !MAC_RE.test(a) && !/^\d+$/.test(a));
+        out.push({ ip, mac: mac.toLowerCase().replace(/-/g, ':'), hostname: name || null });
+    }
+    return out;
+}
+
+async function listClients(ctx) {
+    const list = ctx && ctx.jsonApi ? await listClientsJson(ctx) : await listClientsAsp(ctx);
+    const seen = new Set();
+    return list.filter((c) => {
+        const key = `${c.ip}|${c.mac}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
 module.exports = {
     id: 'huawei',
     label: 'Huawei ONT',
@@ -414,6 +488,7 @@ module.exports = {
     readFilterJson,
     applyBlock,
     applyBlockJson,
+    listClients,
     pages: FILTER_PATHS,
     macField: /mac/i,
 };

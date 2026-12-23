@@ -60,6 +60,7 @@ ipcMain.handle('router:status', async () => router.status());
 ipcMain.handle('router:connect', async (_e, creds) => router.connect(creds));
 ipcMain.handle('router:block', async (_e, mac) => router.block(mac));
 ipcMain.handle('router:unblock', async (_e, mac) => router.unblock(mac));
+ipcMain.handle('router:clients', async () => router.clients());
 ipcMain.handle('router:forget', async () => store.forgetRouter());
 ipcMain.handle('settings:get', async () => store.publicSettings());
 ipcMain.handle('settings:saveRouter', async (_e, cfg) => store.saveRouter(cfg));

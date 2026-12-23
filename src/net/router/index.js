@@ -270,8 +270,20 @@ async function unblock(mac) {
     return result;
 }
 
+async function clients() {
+    if (!state.connected || !ctx || !ctx.adapter || typeof ctx.adapter.listClients !== 'function') {
+        return { ok: false, clients: [], reason: state.connected ? 'this router adapter has no client list' : 'not signed in to the router' };
+    }
+    try {
+        const list = await ctx.adapter.listClients(ctx);
+        return { ok: true, clients: list };
+    } catch (err) {
+        return { ok: false, clients: [], reason: String((err && err.message) || err) };
+    }
+}
+
 async function status() {
     return { ...publicState(), settings: store.publicSettings() };
 }
 
-module.exports = { status, connect, block, unblock };
+module.exports = { status, connect, block, unblock, clients };

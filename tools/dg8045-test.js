@@ -49,6 +49,13 @@ function start(mode = 'digest') {
                 }
                 return send(200, wrap({ error: 2001, message: state.mode === 'reject' ? 'Login failed: incorrect user name or password' : 'bad request' }));
             }
+            if (req.url.split('?')[0] === '/api/ntwk/lan_host.json') {
+                if (!authed) return send(200, wrap({ error: 3 }));
+                return send(200, wrap({ error: 0, data: { LanHostList: [
+                    { HostName: 'Adhams-iPhone', IPAddress: '192.168.1.7', MACAddress: 'aa:bb:cc:dd:ee:07' },
+                    { HostName: 'Smart-TV', IPAddress: '192.168.1.9', MACAddress: 'aa:bb:cc:dd:ee:09' },
+                ] } }));
+            }
             if (req.url.split('?')[0] === '/api/ntwk/macfilter.json') {
                 if (!authed) return send(200, wrap({ error: 3 }));
                 if (req.method === 'POST') {
@@ -81,8 +88,10 @@ async function scenario(mode) {
     const afterBlock = await huawei.readFilter(ctx);
     const unblock = await huawei.applyBlock(ctx, 'aa:bb:cc:dd:ee:01', 'Phone', false, afterBlock);
     const afterUnblock = await huawei.readFilter(ctx);
+    const clients = await huawei.listClients(ctx);
     const out = {
         mode,
+        clients,
         detection: { vendorId: detected.vendorId, vendor: detected.vendor, model: detected.model, apiFamily: detected.apiFamily, title: detected.title },
         login: { ok: login.ok, variant: login.variant, attempts: (login.attempts || []).map((a) => `${a.id}:${a.status}:${(a.body || '').slice(0, 60)}`) },
         filter: filter ? { family: filter.family, macs: filter.macs } : null,

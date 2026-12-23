@@ -170,10 +170,21 @@ function renderDetail() {
     const rows = [
         ['Type', `${esc(d.type)} ${confidenceTag(d.typeConfidence)}`],
         ['Vendor', d.vendor ? `${esc(d.vendor)} <span class="tag">${esc(d.vendorSource || 'mac-oui')}</span>` : '<span class="muted">not identified</span>'],
-        ['Name from', d.hostname ? `${esc(d.hostnameSource)} ${confidenceTag(d.hostnameSource === 'ssdp' || d.hostnameSource === 'mdns' ? 'read' : 'name')}` : '<span class="muted">nothing reported a name</span>'],
+        ['Name from', d.hostname ? `${esc(d.hostnameSource)} ${confidenceTag(d.hostnameSource === 'ssdp' || d.hostnameSource === 'mdns' || d.hostnameSource === 'router' ? 'read' : 'name')}` : '<span class="muted">nothing reported a name</span>'],
         ['Model', d.model ? `${esc(d.model)} <span class="tag read">${esc(d.modelSource)}</span>` : '<span class="muted">not advertised by the device</span>'],
         ['State', blocked ? '<span class="tag blocked">blocked on the router</span>' : 'online'],
     ];
+    if (d.discovery) {
+        const tried = [
+            d.discovery.reverseDns ? 'reverse DNS answered' : 'reverse DNS gave nothing',
+            d.discovery.mdns ? 'mDNS answered' : 'no mDNS answer',
+            d.discovery.ssdp ? 'SSDP answered' : 'no SSDP answer',
+        ];
+        rows.push(['Discovery', `<span class="dim">${esc(tried.join(' · '))}</span>`]);
+    }
+    if (d.reasons && d.reasons.length && !d.isSelf) {
+        rows.push(['Why it stays unknown', `<span class="dim">${esc(d.reasons.join('; '))}</span>`]);
+    }
     el('detailFacts').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('');
 
     const evidence = (d.typeEvidence || []).slice();
@@ -266,6 +277,27 @@ async function runScan() {
     state.scan = res.data;
     state.selected = null;
     el('statusLeft').textContent = `Scanned ${res.data.devices.length} devices on ${res.data.network.subnet}`;
+    if (routerReady() && typeof api.routerClients === 'function') {
+        try {
+            const listing = await api.routerClients();
+            if (listing && listing.ok && listing.clients && listing.clients.length) {
+                let named = 0;
+                for (const d of res.data.devices) {
+                    if (d.hostname) continue;
+                    const hit = listing.clients.find((c) => (d.mac && c.mac === d.mac) || c.ip === d.ip);
+                    if (hit && hit.hostname) {
+                        d.hostname = hit.hostname;
+                        d.hostnameSource = 'router';
+                        d.reasons = (d.reasons || []).filter((r) => !/no name came back/.test(r));
+                        named += 1;
+                    }
+                }
+                if (named) el('statusLeft').textContent = `Scanned ${res.data.devices.length} devices; ${named} named from the router's own client list`;
+            }
+        } catch {
+            /* the router client list is a bonus, never a requirement */
+        }
+    }
     render();
 }
 

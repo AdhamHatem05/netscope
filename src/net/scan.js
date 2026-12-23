@@ -180,6 +180,22 @@ async function scanNetwork(onProgress = () => {}) {
             mdns: m ? { services: Array.from(m.services), instances: Array.from(m.instances) } : null,
             ssdp: s ? { st: s.st, server: s.server, description: s.description } : null,
         };
+        const reasons = [];
+        if (!device.mac) {
+            reasons.push('no MAC address came back for this address, so the maker cannot be looked up');
+        } else if (device.vendorSource === 'mac-local-bit') {
+            reasons.push('this device uses a randomised MAC, so the hardware address does not name the maker');
+        } else if (!device.vendor || device.vendor === 'Unknown') {
+            reasons.push('the MAC prefix is not in the bundled vendor list');
+        }
+        if (!device.hostname) reasons.push('no name came back: reverse DNS returned nothing and the device did not answer mDNS or SSDP');
+        if (!device.model) reasons.push('the device did not advertise a model over mDNS or SSDP');
+        device.reasons = reasons;
+        device.discovery = {
+            reverseDns: hostnameSource === 'reverse-dns',
+            mdns: Boolean(m && m.instances && m.instances.size),
+            ssdp: Boolean(s),
+        };
         const verdict = classify(device);
         device.type = verdict.type;
         device.typeConfidence = verdict.confidence;
