@@ -100,7 +100,7 @@ function render() {
                         : 'Other device on the network. The dot is not a status: NetScope does not track online or offline.';
                 const action = d.isRouter || d.isSelf
                     ? ''
-                    : `<button class="btn btn-ghost btn-sm" data-act="${isBlocked ? 'unblock' : 'block'}" data-mac="${esc(d.mac || '')}">${isBlocked ? 'Unblock' : 'Block'}</button>`;
+                    : `<button class="btn btn-ghost btn-sm" data-act="${isBlocked ? 'unblock' : 'block'}" data-mac="${esc(d.mac || '')}" title="${routerReady() ? 'Change this on your router' : 'Sign in on the Router tab first'}">${isBlocked ? 'Unblock' : 'Block'}</button>`;
                 return `<tr data-ip="${esc(d.ip)}" class="${state.selected === d.ip ? 'is-selected' : ''} ${isBlocked ? 'is-blocked' : ''}">
                     <td class="col-name"><div class="name-cell">
                         <span class="dot ${dotClass}" title="${esc(dotTitle)}"></span>
@@ -234,10 +234,37 @@ async function runScan() {
     render();
 }
 
+function routerReady() {
+    return Boolean(state.router && state.router.connected && state.router.capabilities && state.router.capabilities.block);
+}
+
+function signInNotice() {
+    showNotice(
+        'Sign in to your router first',
+        'Blocking is done through your router\'s own admin page, so NetScope has to be signed in to it before it can block anything. Nothing was changed. Open the Router tab, enter the router address and its admin login once, then press Block again.',
+        'Open Router settings',
+        () => switchTab('router')
+    );
+}
+
+function showNotice(title, body, label, action) {
+    el('confirmTitle').textContent = title;
+    el('confirmBody').textContent = body;
+    el('confirmOk').textContent = label || 'Close';
+    el('confirmOk').className = action ? 'btn' : 'btn btn-ghost';
+    el('confirmCancel').textContent = action ? 'Cancel' : '';
+    el('confirmCancel').hidden = !action;
+    state.pendingAction = action || null;
+    el('confirmModal').hidden = false;
+}
+
 function askConfirm(title, body, label, fn) {
     el('confirmTitle').textContent = title;
     el('confirmBody').textContent = body;
     el('confirmOk').textContent = label;
+    el('confirmOk').className = 'btn btn-danger';
+    el('confirmCancel').textContent = 'Cancel';
+    el('confirmCancel').hidden = false;
     state.pendingAction = fn;
     el('confirmModal').hidden = false;
 }
@@ -253,7 +280,15 @@ async function doBlock(mac, unblock) {
         state.router = await api.routerStatus();
         el('statusLeft').textContent = unblock ? 'Device unblocked on the router.' : 'Device blocked on the router.';
     } else {
-        el('statusLeft').textContent = `Router: ${(r && (r.error || r.reason)) || 'the change did not go through'}`;
+        const message = (r && (r.error || r.reason)) || 'the change did not go through';
+        el('statusLeft').textContent = `Router: ${message}`;
+        const needsSignIn = !routerReady();
+        showNotice(
+            unblock ? 'Unblock did not go through' : 'Block did not go through',
+            `${message} Nothing was changed on the router.`,
+            needsSignIn ? 'Open Router settings' : 'Close',
+            needsSignIn ? () => switchTab('router') : null
+        );
     }
     render();
     renderRouter();
@@ -274,6 +309,10 @@ el('deviceRows').addEventListener('click', (event) => {
         const mac = btn.dataset.mac;
         const unblock = btn.dataset.act === 'unblock';
         if (!mac) return;
+        if (!routerReady()) {
+            signInNotice();
+            return;
+        }
         askConfirm(
             unblock ? 'Unblock this device?' : 'Block this device?',
             unblock
@@ -299,6 +338,10 @@ el('deviceDetail').addEventListener('click', (event) => {
     }
     const mac = btn.dataset.mac;
     const unblock = btn.dataset.act === 'unblock';
+    if (!routerReady()) {
+        signInNotice();
+        return;
+    }
     askConfirm(
         unblock ? 'Unblock this device?' : 'Block this device?',
         unblock ? `Remove ${mac} from the router's block list?` : `Add ${mac} to the router's block list? That device loses wifi until you unblock it.`,
@@ -360,5 +403,16 @@ el('routerForget').addEventListener('click', async () => {
     }
     renderRouter();
     render();
+    if (settings && settings.host && settings.hasPassword) {
+        el('statusLeft').textContent = `Signing in to ${settings.host}…`;
+        state.router = await api.routerConnect();
+        renderRouter();
+        render();
+        el('statusLeft').textContent = state.router.connected
+            ? `Connected to ${[state.router.brand, state.router.vendor, state.router.model].filter(Boolean).join(' ') || state.router.host}`
+            : `Not signed in to the router: ${state.router.lastError || 'open the Router tab'}`;
+    } else if (!state.router || !state.router.connected) {
+        el('statusLeft').textContent = 'Not signed in to the router yet. Open the Router tab before blocking a device.';
+    }
     if (!window.kashif) await runScan();
 })();

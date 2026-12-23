@@ -133,10 +133,12 @@ async function connect(creds) {
     const adapter = detected.vendorId ? ADAPTERS[detected.vendorId] : null;
     if (!adapter) {
         state.adapterId = null;
-        state.lastError = detected.brand
-            ? `This is a ${detected.brand} router, but its admin page did not identify a vendor this build can sign in to.`
-            : 'This router\'s admin page was not recognised, so NetScope cannot sign in to it.';
+        const what = [detected.brand, detected.model].filter(Boolean).join(' ');
+        state.lastError = what
+            ? `NetScope reached the router at ${state.host} and it reports itself as ${what}, but this model's admin page is not one this build can sign in to yet. Nothing was changed. Open http://${state.host}/ in a browser and block the device there; NetScope keeps the address on screen so you can paste it.`
+            : `NetScope reached the router at ${state.host} but did not recognise its admin page, so it cannot sign in to it yet. Nothing was changed. Open http://${state.host}/ in a browser and block the device there.`;
         state.notes.push(`Page title: ${detected.title || 'none'}`);
+        state.notes.push(`Router address for the browser: http://${state.host}/`);
         state.notes.push('You can still block a device from the router\'s own page; the app will show the address to paste.');
         return publicState();
     }

@@ -51,6 +51,11 @@ async function token(ctx) {
 async function login(ctx, creds) {
     const attempts = [];
     const first = await request(ctx.baseUrl, { jar: ctx.jar });
+    if (/name=["']csrf_param["']/i.test(first.body || '')) {
+        const jsonLogin = await loginJson(ctx, creds);
+        attempts.push({ id: 'hg-home-gateway-json', ok: jsonLogin.ok });
+        if (jsonLogin.ok) return { ok: true, variant: 'hg-home-gateway-json', detail: 'signed in through the router JSON API', attempts };
+    }
     const tok = await token(ctx);
     const field = (first.body || '').match(/name=["']?(PassWord|Password|Frm_Password)["']?/i);
     const passField = field ? field[1] : 'PassWord';
@@ -105,7 +110,7 @@ async function login(ctx, creds) {
     return { ok: false, token: tok, detail: 'the router rejected the sign-in', attempts };
 }
 
-async function readFilter(ctx) {
+async function readFilterAsp(ctx) {
     for (const path of FILTER_PATHS) {
         const url = new URL(path, ctx.baseUrl).toString();
         const res = await request(url, { jar: ctx.jar });
@@ -138,7 +143,7 @@ async function readFilter(ctx) {
     return null;
 }
 
-async function applyBlock(ctx, mac, alias, wantBlocked, filter) {
+async function applyBlockAsp(ctx, mac, alias, wantBlocked, filter) {
     const state = filter || (await readFilter(ctx));
     if (!state) return { ok: false, error: 'the router did not serve a MAC filter page this build can read' };
     if (state.family !== 'bbsp') return { unsupported: true, filter: state };
@@ -181,12 +186,157 @@ async function applyBlock(ctx, mac, alias, wantBlocked, filter) {
     return { ok: true, filter: state };
 }
 
+
+// --- Home Gateway JSON API (EchoLife DG8045, HG659 and relatives) ----------
+// These serve a JSON web app instead of the .asp/.cgi pages. Sign-in is a POST
+// to /api/system/user_login with a csrf envelope; the password field is
+// sha256( UserName + base64(sha256hex(password)) + csrf_param + csrf_token ).
+// Every JSON answer is wrapped in "while(1);/* ... */".
+const JSON_FILTER_PATHS = [
+    'api/ntwk/macfilter.json',
+    'api/ntwk/macfilter',
+    'api/ntwk/macfilter_host.json',
+    'api/security/macfilter.json',
+];
+
+function unwrapJson(text) {
+    const raw = String(text || '');
+    const m = raw.match(/while\s*\(1\)\s*;\s*\/\*([\s\S]*?)\*\//);
+    const body = m ? m[1] : raw;
+    try {
+        return JSON.parse(body);
+    } catch {
+        return null;
+    }
+}
+
+function sha256Hex(text) {
+    return crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
+}
+
+function csrfFrom(html) {
+    const param = (html.match(/<meta[^>]+name=["']csrf_param["'][^>]+content=["']([^"']+)/i) || [])[1] || '';
+    const token = (html.match(/<meta[^>]+name=["']csrf_token["'][^>]+content=["']([^"']+)/i) || [])[1] || '';
+    return { csrf_param: param, csrf_token: token };
+}
+
+async function loginJson(ctx, creds) {
+    const page = await request(ctx.baseUrl, { jar: ctx.jar });
+    const csrf = csrfFrom(page.body || '');
+    if (!csrf.csrf_param || !csrf.csrf_token) return { ok: false, detail: 'the page has no csrf values to sign in with' };
+    const inner = Buffer.from(sha256Hex(creds.password), 'ascii').toString('base64');
+    const digest = sha256Hex(`${creds.username}${inner}${csrf.csrf_param}${csrf.csrf_token}`);
+    const payload = JSON.stringify({ csrf, data: { UserName: creds.username, Password: digest } });
+    const res = await request(`${ctx.baseUrl}api/system/user_login`, {
+        method: 'POST',
+        jar: ctx.jar,
+        body: payload,
+        headers: { 'Content-Type': 'application/json', Referer: ctx.baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    const json = unwrapJson(res.body);
+    const ok = Boolean(res.ok && json && (json.error === 0 || json.error === '0' || json.success === true));
+    if (ok) {
+        ctx.csrf = csrf;
+        ctx.jsonApi = true;
+        ctx.jsonToken = (json && (json.data && (json.data.token || json.data.Token))) || null;
+        ctx.loginVariant = 'hg-home-gateway-json';
+    }
+    return { ok, detail: ok ? 'signed in through the router JSON API' : 'the router rejected the sign-in', json };
+}
+
+function collectMacs(value, out) {
+    if (value == null) return out;
+    if (typeof value === 'string') {
+        const m = value.match(/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i);
+        if (m) out.add(value.toLowerCase().replace(/-/g, ':'));
+        return out;
+    }
+    if (Array.isArray(value)) {
+        value.forEach((v) => collectMacs(v, out));
+        return out;
+    }
+    if (typeof value === 'object') Object.values(value).forEach((v) => collectMacs(v, out));
+    return out;
+}
+
+async function readFilterJson(ctx) {
+    for (const path of JSON_FILTER_PATHS) {
+        const url = new URL(path, ctx.baseUrl);
+        if (ctx.csrf) {
+            url.searchParams.set('csrf_param', ctx.csrf.csrf_param);
+            url.searchParams.set('csrf_token', ctx.csrf.csrf_token);
+        }
+        const res = await request(url.toString(), { jar: ctx.jar, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const json = unwrapJson(res.body);
+        if (!json) continue;
+        const macs = Array.from(collectMacs(json, new Set()));
+        if (json.error !== undefined && json.error !== 0 && json.error !== '0' && !macs.length) continue;
+        return { url: url.toString(), path, family: 'json', enabled: null, mode: null, token: '', entries: macs.map((m) => ({ domain: null, mac: m, alias: '' })), macs, raw: json };
+    }
+    return null;
+}
+
+async function applyBlockJson(ctx, mac, alias, wantBlocked, filter) {
+    const state = filter || (await readFilterJson(ctx));
+    if (!state) return { ok: false, error: 'the router did not serve a MAC filter list this build can read' };
+    const data = state.raw && state.raw.data ? JSON.parse(JSON.stringify(state.raw.data)) : null;
+    if (!data) return { ok: false, error: 'the router MAC filter answer had no data this build can change' };
+    // Find the array of entries inside the router's own payload and edit it in place,
+    // so the shape stays exactly what the router expects.
+    let listKey = null;
+    for (const [key, value] of Object.entries(data)) {
+        if (Array.isArray(value) && value.some((v) => v && typeof v === 'object' && collectMacs(v, new Set()).size)) {
+            listKey = key;
+            break;
+        }
+    }
+    if (!listKey) return { ok: false, error: 'the router MAC filter answer has no list of addresses this build can edit' };
+    const list = data[listKey];
+    if (wantBlocked) {
+        if (state.macs.includes(mac)) return { ok: true, already: true, filter: state };
+        const template = list.find((v) => v && typeof v === 'object') || {};
+        const entry = JSON.parse(JSON.stringify(template));
+        for (const key of Object.keys(entry)) {
+            if (/mac/i.test(key)) entry[key] = mac;
+            else if (/alias|name|host|comment|desc/i.test(key)) entry[key] = alias || '';
+            else if (/enable|active|on/i.test(key)) entry[key] = '1';
+        }
+        list.push(entry);
+    } else {
+        const idx = list.findIndex((v) => v && typeof v === 'object' && collectMacs(v, new Set()).has(mac));
+        if (idx < 0) return { ok: true, already: true, filter: state };
+        list.splice(idx, 1);
+    }
+    const url = state.url.split('?')[0];
+    const payload = JSON.stringify({ csrf: ctx.csrf, data });
+    await request(url, {
+        method: 'POST',
+        jar: ctx.jar,
+        body: payload,
+        headers: { 'Content-Type': 'application/json', Referer: ctx.baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    return { ok: true, filter: state };
+}
+
+async function readFilter(ctx) {
+    return ctx && ctx.jsonApi ? readFilterJson(ctx) : readFilterAsp(ctx);
+}
+
+async function applyBlock(ctx, mac, alias, wantBlocked, filter) {
+    return ctx && ctx.jsonApi
+        ? applyBlockJson(ctx, mac, alias, wantBlocked, filter)
+        : applyBlockAsp(ctx, mac, alias, wantBlocked, filter);
+}
+
 module.exports = {
     id: 'huawei',
     label: 'Huawei ONT',
     login,
+    loginJson,
     readFilter,
+    readFilterJson,
     applyBlock,
+    applyBlockJson,
     pages: FILTER_PATHS,
     macField: /mac/i,
 };
