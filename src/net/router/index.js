@@ -17,6 +17,7 @@ const state = {
     filterPage: null,
     macFilter: null,
     loginVariant: null,
+    loginDiagnostics: [],
     lastError: null,
     notes: [],
     detectedAt: null,
@@ -36,6 +37,7 @@ function publicState() {
         blocked: state.blocked,
         macFilter: state.macFilter,
         loginVariant: state.loginVariant,
+        loginDiagnostics: state.loginDiagnostics,
         lastError: state.lastError,
         notes: state.notes,
         detectedAt: state.detectedAt,
@@ -112,6 +114,7 @@ async function connect(creds) {
     state.tried = true;
     state.lastError = null;
     state.notes = [];
+    state.loginDiagnostics = [];
     state.connected = false;
     state.capabilities = { block: false };
     state.blocked = [];
@@ -146,7 +149,19 @@ async function connect(creds) {
     ctx = { baseUrl: detected.baseUrl, jar: new Jar(), adapter, stok: null };
     const login = await adapter.login(ctx, settings);
     if (!login.ok) {
+        state.loginDiagnostics = (login.attempts || []).map((a) => ({
+            id: a.id,
+            request: a.request || null,
+            status: a.status || 0,
+            contentType: a.contentType || '',
+            body: a.body || '',
+        }));
+        if (login.csrf) state.notes.push(`csrf on the login page: ${login.csrf.param}, token ${login.csrf.token}`);
         state.lastError = `${adapter.label}: ${login.detail}.`;
+        for (const a of state.loginDiagnostics) {
+            const sent = a.request ? `POST ${a.request.path} ${a.request.contentType} ${a.request.body}` : '';
+            state.notes.push(`${a.id}: ${sent} -> HTTP ${a.status} ${a.contentType} ${a.body}`.slice(0, 400));
+        }
         return publicState();
     }
     state.connected = true;

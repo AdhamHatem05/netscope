@@ -51,10 +51,10 @@ async function token(ctx) {
 async function login(ctx, creds) {
     const attempts = [];
     const first = await request(ctx.baseUrl, { jar: ctx.jar });
-    if (/name=["']csrf_param["']/i.test(first.body || '')) {
+    if (/name=["']csrf_param["']/i.test(first.body || '') || /\/api\//.test(first.body || '')) {
         const jsonLogin = await loginJson(ctx, creds);
-        attempts.push({ id: 'hg-home-gateway-json', ok: jsonLogin.ok });
-        if (jsonLogin.ok) return { ok: true, variant: 'hg-home-gateway-json', detail: 'signed in through the router JSON API', attempts };
+        for (const a of jsonLogin.attempts || []) attempts.push(a);
+        if (jsonLogin.ok) return { ok: true, variant: jsonLogin.variant, detail: jsonLogin.detail, attempts };
     }
     const tok = await token(ctx);
     const field = (first.body || '').match(/name=["']?(PassWord|Password|Frm_Password)["']?/i);
@@ -220,28 +220,103 @@ function csrfFrom(html) {
     return { csrf_param: param, csrf_token: token };
 }
 
+function snippet(text, max = 200) {
+    const flat = String(text || '').replace(/\s+/g, ' ').trim();
+    return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+}
+
+function redact(text, secrets) {
+    let out = String(text || '');
+    for (const secret of secrets) {
+        if (!secret || String(secret).length < 3) continue;
+        out = out.split(String(secret)).join('[redacted]');
+    }
+    return out;
+}
+
+function describeAnswer(res) {
+    const json = unwrapJson(res.body);
+    const type = String((res.headers && (res.headers['content-type'] || res.headers['Content-Type'])) || '');
+    return {
+        status: res.status || 0,
+        contentType: type.split(';')[0] || 'none',
+        body: json ? snippet(JSON.stringify(json), 200) : snippet(res.body, 200),
+    };
+}
+
+// The DG8045 / Home Gateway family is signed in by a JSON POST to
+// /api/system/user_login. The exact password digest is the one the router's own
+// user_login.js computes, but firmware revisions differ, so every plausible
+// shape is tried in order and the one that worked is recorded. When all fail,
+// what the router actually answered is kept, so the failure can be read rather
+// than guessed at.
 async function loginJson(ctx, creds) {
     const page = await request(ctx.baseUrl, { jar: ctx.jar });
     const csrf = csrfFrom(page.body || '');
-    if (!csrf.csrf_param || !csrf.csrf_token) return { ok: false, detail: 'the page has no csrf values to sign in with' };
+    const attempts = [];
     const inner = Buffer.from(sha256Hex(creds.password), 'ascii').toString('base64');
     const digest = sha256Hex(`${creds.username}${inner}${csrf.csrf_param}${csrf.csrf_token}`);
-    const payload = JSON.stringify({ csrf, data: { UserName: creds.username, Password: digest } });
-    const res = await request(`${ctx.baseUrl}api/system/user_login`, {
-        method: 'POST',
-        jar: ctx.jar,
-        body: payload,
-        headers: { 'Content-Type': 'application/json', Referer: ctx.baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
-    });
-    const json = unwrapJson(res.body);
-    const ok = Boolean(res.ok && json && (json.error === 0 || json.error === '0' || json.success === true));
-    if (ok) {
-        ctx.csrf = csrf;
-        ctx.jsonApi = true;
-        ctx.jsonToken = (json && (json.data && (json.data.token || json.data.Token))) || null;
-        ctx.loginVariant = 'hg-home-gateway-json';
+    const variants = [
+        { id: 'hg-json-csrf-digest', password: digest, asForm: false },
+        { id: 'hg-json-plain', password: creds.password, asForm: false },
+        { id: 'hg-json-b64-sha', password: inner, asForm: false },
+        { id: 'hg-json-form-digest', password: digest, asForm: true },
+        { id: 'hg-json-form-plain', password: creds.password, asForm: true },
+    ];
+    const secrets = [creds.password, digest, inner];
+    for (const variant of variants) {
+        const envelope = { csrf, data: { UserName: creds.username, Password: variant.password } };
+        const contentType = variant.asForm ? 'application/x-www-form-urlencoded' : 'application/json';
+        const res = await request(`${ctx.baseUrl}api/system/user_login`, {
+            method: 'POST',
+            jar: ctx.jar,
+            body: variant.asForm
+                ? formEncode({ UserName: creds.username, Password: variant.password, csrf_param: csrf.csrf_param, csrf_token: csrf.csrf_token })
+                : JSON.stringify(envelope),
+            headers: {
+                'Content-Type': variant.asForm ? 'application/x-www-form-urlencoded' : 'application/json',
+                Referer: ctx.baseUrl,
+                Origin: ctx.baseUrl.replace(/\/$/, ''),
+                'X-Requested-With': 'XMLHttpRequest',
+                Accept: 'application/json, text/javascript, */*',
+            },
+        });
+        const json = unwrapJson(res.body);
+        const ok = Boolean(
+            res.ok &&
+                json &&
+                (json.error === 0 || json.error === '0' || json.success === true || json.data === 'success' || (json.data && json.data.error === 0))
+        );
+        const answer = describeAnswer(res);
+        const sentBody = variant.asForm
+            ? formEncode({ UserName: creds.username, Password: variant.password, csrf_param: csrf.csrf_param, csrf_token: csrf.csrf_token })
+            : JSON.stringify(envelope);
+        attempts.push({
+            id: variant.id,
+            ok,
+            request: {
+                method: 'POST',
+                path: 'api/system/user_login',
+                contentType,
+                body: snippet(redact(sentBody, secrets), 260),
+            },
+            ...answer,
+        });
+        if (ok) {
+            ctx.csrf = csrf;
+            ctx.jsonApi = true;
+            ctx.loginVariant = variant.id;
+            return { ok: true, variant: variant.id, detail: 'signed in through the router JSON API', attempts };
+        }
+        // A rejection that comes back as the login page means the request shape
+        // reached the router but the credentials or digest did not match.
     }
-    return { ok, detail: ok ? 'signed in through the router JSON API' : 'the router rejected the sign-in', json };
+    return {
+        ok: false,
+        detail: 'the router rejected every sign-in shape this build knows',
+        csrf: { param: csrf.csrf_param ? 'found on the page' : 'not on the page', token: csrf.csrf_token ? 'found on the page' : 'not on the page' },
+        attempts,
+    };
 }
 
 function collectMacs(value, out) {

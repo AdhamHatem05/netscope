@@ -15,8 +15,8 @@ const PASS = 'serial1234';
 const sha = (t) => crypto.createHash('sha256').update(String(t), 'utf8').digest('hex');
 const wrap = (obj) => `while(1); /*${JSON.stringify(obj)}*/`;
 
-function start() {
-    const state = { entries: [{ MacAddress: 'aa:bb:cc:dd:ee:ff', DeviceName: 'Existing', Enable: '1' }], loggedIn: false, logins: [], posts: [] };
+function start(mode = 'digest') {
+    const state = { mode, entries: [{ MacAddress: 'aa:bb:cc:dd:ee:ff', DeviceName: 'Existing', Enable: '1' }], loggedIn: false, logins: [], posts: [] };
     const server = http.createServer((req, res) => {
         let body = '';
         req.on('data', (c) => (body += c));
@@ -39,14 +39,15 @@ function start() {
                 try { payload = JSON.parse(body); } catch { /* ignore */ }
                 const inner = Buffer.from(sha(PASS), 'ascii').toString('base64');
                 const expected = sha(`${USER}${inner}${CSRF_PARAM}${CSRF_TOKEN}`);
-                const ok = payload && payload.data && payload.data.UserName === USER && payload.data.Password === expected
+                const wanted = state.mode === 'plain' ? PASS : state.mode === 'reject' ? 'never-matches' : expected;
+                const ok = payload && payload.data && payload.data.UserName === USER && payload.data.Password === wanted
                     && payload.csrf && payload.csrf.csrf_param === CSRF_PARAM && payload.csrf.csrf_token === CSRF_TOKEN;
                 state.logins.push(ok ? 'ok' : 'rejected');
                 if (ok) {
                     state.loggedIn = true;
                     return send(200, wrap({ error: 0 }), 'application/javascript', 'SessionID=abc; path=/');
                 }
-                return send(200, wrap({ error: 1 }));
+                return send(200, wrap({ error: 2001, message: state.mode === 'reject' ? 'Login failed: incorrect user name or password' : 'bad request' }));
             }
             if (req.url.split('?')[0] === '/api/ntwk/macfilter.json') {
                 if (!authed) return send(200, wrap({ error: 3 }));
@@ -58,7 +59,7 @@ function start() {
                         state.posts.push({ count: state.entries.length });
                         return send(200, wrap({ error: 0 }));
                     }
-                    return send(200, wrap({ error: 1 }));
+                    return send(200, wrap({ error: 2001, message: state.mode === 'reject' ? 'Login failed: incorrect user name or password' : 'bad request' }));
                 }
                 return send(200, wrap({ error: 0, data: { MacFilterList: state.entries } }));
             }
@@ -68,8 +69,8 @@ function start() {
     return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, state })));
 }
 
-(async () => {
-    const { server, state } = await start();
+async function scenario(mode) {
+    const { server, state } = await start(mode);
     const port = server.address().port;
     const host = `127.0.0.1:${port}`;
     const detected = await detectRouter(host);
@@ -80,15 +81,23 @@ function start() {
     const afterBlock = await huawei.readFilter(ctx);
     const unblock = await huawei.applyBlock(ctx, 'aa:bb:cc:dd:ee:01', 'Phone', false, afterBlock);
     const afterUnblock = await huawei.readFilter(ctx);
-    console.log(JSON.stringify({
+    const out = {
+        mode,
         detection: { vendorId: detected.vendorId, vendor: detected.vendor, model: detected.model, apiFamily: detected.apiFamily, title: detected.title },
-        login: { ok: login.ok, variant: login.variant },
-        filter: { family: filter && filter.family, macs: filter && filter.macs },
+        login: { ok: login.ok, variant: login.variant, attempts: (login.attempts || []).map((a) => `${a.id}:${a.status}:${(a.body || '').slice(0, 60)}`) },
+        filter: filter ? { family: filter.family, macs: filter.macs } : null,
         block: { ok: block.ok },
-        presentAfterBlock: afterBlock.macs.includes('aa:bb:cc:dd:ee:01'),
+        presentAfterBlock: Boolean(afterBlock && afterBlock.macs.includes('aa:bb:cc:dd:ee:01')),
         unblock: { ok: unblock.ok },
-        presentAfterUnblock: afterUnblock.macs.includes('aa:bb:cc:dd:ee:01'),
+        presentAfterUnblock: Boolean(afterUnblock && afterUnblock.macs.includes('aa:bb:cc:dd:ee:01')),
         logins: state.logins,
-    }, null, 1));
+    };
     server.close();
+    return out;
+}
+
+(async () => {
+    const results = [];
+    for (const mode of ['digest', 'plain', 'reject']) results.push(await scenario(mode));
+    console.log(JSON.stringify(results, null, 1));
 })();

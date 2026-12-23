@@ -34,7 +34,35 @@ const demoApi = {
             settings: { router: null },
         };
     },
-    async routerConnect() { return this.routerStatus(); },
+    async routerConnect() {
+        const base = await this.routerStatus();
+        return {
+            ...base,
+            tried: true,
+            host: '192.168.1.1',
+            brand: 'Huawei',
+            vendor: 'Huawei',
+            model: 'DG8045',
+            connected: false,
+            lastError: 'Huawei ONT: the router rejected every sign-in shape this build knows.',
+            loginDiagnostics: [
+                {
+                    id: 'hg-json-csrf-digest',
+                    request: { method: 'POST', path: 'api/system/user_login', contentType: 'application/json', body: '{"csrf":{"csrf_param":"a1b2","csrf_token":"c3d4"},"data":{"UserName":"vodafone","Password":"[redacted]"}}' },
+                    status: 200,
+                    contentType: 'application/javascript',
+                    body: '{"error":2001,"message":"Login failed: incorrect user name or password"}',
+                },
+                {
+                    id: 'hg-json-plain',
+                    request: { method: 'POST', path: 'api/system/user_login', contentType: 'application/json', body: '{"csrf":{"csrf_param":"a1b2","csrf_token":"c3d4"},"data":{"UserName":"vodafone","Password":"[redacted]"}}' },
+                    status: 200,
+                    contentType: 'application/javascript',
+                    body: '{"error":2001,"message":"Login failed: incorrect user name or password"}',
+                },
+            ],
+        };
+    },
     async routerBlock() { return { ok: true, verified: true, blocked: [] }; },
     async routerUnblock() { return { ok: true, verified: true, blocked: [] }; },
     async routerForget() { return this.routerStatus(); },
@@ -174,6 +202,13 @@ function renderRouter() {
         lines.push(`<div class="state-line"><span class="dot ${r.connected ? 'self' : 'router'}"></span><strong>${esc(name)}</strong>${r.connected ? '<span class="tag read">signed in</span>' : ''}</div>`);
         if (r.host) lines.push(`<p class="mono dim">${esc(r.host)}</p>`);
         if (r.lastError) lines.push(`<p class="bad" style="margin-top:6px">${esc(r.lastError)}</p>`);
+        if (r.loginDiagnostics && r.loginDiagnostics.length) {
+            lines.push('<p class="dim" style="margin-top:8px">What the router answered to each sign-in attempt:</p>');
+            lines.push(`<pre class="mono dim" style="margin-top:4px;white-space:pre-wrap;font-size:11px">${r.loginDiagnostics.map((a) => {
+                const sent = a.request ? `POST ${a.request.path} (${a.request.contentType})\n  sent: ${a.request.body}` : 'sent: not recorded';
+                return `${esc(a.id)}\n  ${esc(sent)}\n  answer: HTTP ${esc(String(a.status))} ${esc(a.contentType || 'no type')} · ${esc(a.body || '')}`;
+            }).join('\n\n')}</pre>`);
+        }
         if (r.connected) {
             lines.push(`<p style="margin-top:6px">${r.capabilities && r.capabilities.block ? 'Blocking is available.' : 'Blocking is not available on this router from this build.'}</p>`);
             if (r.macFilter) {
@@ -282,10 +317,17 @@ async function doBlock(mac, unblock) {
     } else {
         const message = (r && (r.error || r.reason)) || 'the change did not go through';
         el('statusLeft').textContent = `Router: ${message}`;
+        const diag = (state.router && state.router.loginDiagnostics) || [];
+        const diagText = diag.length
+            ? `\n\nWhat was sent and what came back:\n${diag.map((a) => {
+                const sent = a.request ? `POST ${a.request.path} (${a.request.contentType}) ${a.request.body}` : 'sent: not recorded';
+                return `${a.id}\n${sent}\nanswer: HTTP ${a.status} ${a.contentType || 'no type'} ${a.body || ''}`;
+            }).join('\n\n')}`
+            : '';
         const needsSignIn = !routerReady();
         showNotice(
             unblock ? 'Unblock did not go through' : 'Block did not go through',
-            `${message} Nothing was changed on the router.`,
+            `${message} Nothing was changed on the router.${diagText}`,
             needsSignIn ? 'Open Router settings' : 'Close',
             needsSignIn ? () => switchTab('router') : null
         );
