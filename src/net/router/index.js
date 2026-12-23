@@ -155,6 +155,8 @@ async function connect(creds) {
             status: a.status || 0,
             contentType: a.contentType || '',
             body: a.body || '',
+            error: a.error || '',
+            code: a.code || '',
         }));
         if (login.csrf) state.notes.push(`csrf on the login page: ${login.csrf.param}, token ${login.csrf.token}`);
         state.lastError = `${adapter.label}: ${login.detail}.`;

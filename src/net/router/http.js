@@ -2,6 +2,24 @@ const http = require('http');
 const https = require('https');
 const { URL } = require('url');
 
+// Routers serve their admin pages over HTTPS with a self-signed certificate.
+// Those certificates are accepted for the router's own host only: the host has
+// to be registered here first, and nothing else in the app is affected.
+const insecureHosts = new Set();
+const insecureAgents = new Map();
+
+function allowInsecureHost(host) {
+    const clean = String(host || '').toLowerCase().trim();
+    if (clean) insecureHosts.add(clean);
+}
+
+function agentForHost(host) {
+    if (!insecureAgents.has(host)) {
+        insecureAgents.set(host, new https.Agent({ rejectUnauthorized: false, minVersion: 'TLSv1', keepAlive: false }));
+    }
+    return insecureAgents.get(host);
+}
+
 class Jar {
     constructor() {
         this.cookies = new Map();
@@ -58,6 +76,8 @@ function request(url, options = {}) {
         if (payload) reqHeaders['Content-Length'] = payload.length;
         if (jar && jar.header()) reqHeaders.Cookie = jar.header();
 
+        const insecure = insecureHosts.has(String(parsed.hostname || '').toLowerCase());
+        const scopedAgent = parsed.protocol === 'https:' && insecure ? agentForHost(parsed.hostname) : undefined;
         const req = lib.request(
             {
                 protocol: parsed.protocol,
@@ -67,7 +87,7 @@ function request(url, options = {}) {
                 method,
                 headers: reqHeaders,
                 timeout,
-                rejectUnauthorized: false,
+                ...(scopedAgent ? { agent: scopedAgent, rejectUnauthorized: false } : {}),
                 ...agentOptions,
             },
             (res) => {
@@ -100,7 +120,17 @@ function request(url, options = {}) {
             req.destroy();
             finish({ ok: false, error: 'timeout', url });
         });
-        req.on('error', (err) => finish({ ok: false, error: String((err && err.message) || err), url }));
+        req.on('error', (err) => {
+            const code = (err && err.code) || '';
+            const message = String((err && err.message) || err);
+            finish({
+                ok: false,
+                error: message,
+                code,
+                tls: /CERT|TLS|SSL|EPROTO|UNABLE_TO_VERIFY/i.test(`${code} ${message}`),
+                url,
+            });
+        });
         if (payload) req.write(payload);
         req.end();
     });
@@ -161,4 +191,4 @@ function textOf(html) {
         .trim();
 }
 
-module.exports = { request, formEncode, parseInputs, macsIn, textOf, Jar };
+module.exports = { request, formEncode, parseInputs, macsIn, textOf, Jar, allowInsecureHost };

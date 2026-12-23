@@ -1,4 +1,4 @@
-const { request, textOf } = require('./http');
+const { request, textOf, allowInsecureHost } = require('./http');
 
 const SIGNATURES = [
     { id: 'huawei', label: 'Huawei', re: /huawei|echolife|hg8245|hg8546|hg8145|eg8145|hg8045|hg630|hg633|dg8045|home gateway|ont/i },
@@ -39,7 +39,9 @@ async function probeJsonApi(url) {
 
 async function probeUrl(url) {
     const res = await request(url, { timeout: 4500, follow: 2 });
-    if (!res.ok || !res.body) return null;
+    if (!res.ok || !res.body) {
+        return { url, failed: true, error: res.error || `HTTP ${res.status || 0}`, code: res.code || '', tls: Boolean(res.tls) };
+    }
     const title = (res.body.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '';
     const text = `${title} ${textOf(res.body).slice(0, 4000)}`;
     const server = String(res.headers.server || '');
@@ -57,7 +59,7 @@ async function probeUrl(url) {
         }
     }
     return {
-        url,
+        url: res.url || url,
         status: res.status,
         server,
         title: title.trim(),
@@ -73,14 +75,26 @@ async function probeUrl(url) {
 
 async function detectRouter(host) {
     const base = String(host || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+    // The router's own certificate is self-signed; accept it for this host only.
+    allowInsecureHost(base.split(':')[0]);
     const attempts = [`http://${base}/`, `https://${base}/`];
     const results = [];
     for (const url of attempts) {
         const info = await probeUrl(url);
         if (info) results.push(info);
     }
-    if (!results.length) return { reachable: false, host: base, attempts: attempts.length };
-    const best = results.find((r) => r.vendorId) || results[0];
+    const reachable = results.filter((r) => !r.failed);
+    const failures = results.filter((r) => r.failed);
+    if (!reachable.length) {
+        return {
+            reachable: false,
+            host: base,
+            attempts: attempts.length,
+            failures: failures.map((f) => ({ url: f.url, error: f.error, code: f.code, tls: f.tls })),
+            tlsProblem: failures.some((f) => f.tls),
+        };
+    }
+    const best = reachable.find((r) => r.vendorId) || reachable[0];
     return {
         reachable: true,
         host: base,
@@ -94,7 +108,8 @@ async function detectRouter(host) {
         title: best.title,
         server: best.server,
         isLoginPage: best.isLoginPage,
-        probes: results.map((r) => ({ url: r.url, status: r.status, title: r.title, vendor: r.vendor })),
+        probes: results.map((r) => ({ url: r.url, status: r.status, title: r.title, vendor: r.vendor, failed: Boolean(r.failed), error: r.error || null })),
+        failures: failures.map((f) => ({ url: f.url, error: f.error, code: f.code, tls: f.tls })),
     };
 }
 

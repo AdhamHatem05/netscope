@@ -241,6 +241,8 @@ function describeAnswer(res) {
         status: res.status || 0,
         contentType: type.split(';')[0] || 'none',
         body: json ? snippet(JSON.stringify(json), 200) : snippet(res.body, 200),
+        error: res.ok ? '' : res.error || '',
+        code: res.code || '',
     };
 }
 
