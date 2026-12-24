@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetScope — شوف كل جهاز على شبكتك، واقطع واحد منهم</title>
+<meta name="description" content="NetScope برنامج ويندوز بيعرض كل جهاز على شبكة البيت: IP وMAC والشركة المصنعة والاسم، ومصدر كل معلومة. ولو عايز تمنع جهاز، بيدخل على صفحة الراوتر نفسها ويحط عنوانه في قايمة المنع، وبيتأكد إنه اشتغل. نسخة محمولة لويندوز 10 و11.">
+<meta name="theme-color" content="#14171c">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NetScope — شوف كل جهاز على شبكتك">
+<meta property="og:description" content="كل جهاز على الواي فاي بعنوانه وماركته واسمه، ومصدر كل معلومة. ومنع أي جهاز من صفحة الراوتر نفسها.">
+<meta property="og:image" content="https://adhamhatem05.github.io/netscope/icon-256.png">
+<meta property="og:url" content="https://adhamhatem05.github.io/netscope/">
+</head>
+<body>
+<div class="qf">
+
+<header class="qf-nav">
+  <a class="qf-brand" href="./">
+    <span class="qf-brand-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9a15 15 0 0 1 18 0"></path><path d="M6.5 13a10 10 0 0 1 11 0"></path><path d="M10 17a5 5 0 0 1 4 0"></path><circle cx="12" cy="20" r="1.1" fill="currentColor" stroke="none"></circle></svg></span>
+    <span class="qf-brand-name">NetScope</span>
+    <span class="qf-brand-tag">ويندوز</span>
+  </a>
+  <p class="qf-nav-meta">الإصدار <span dir="ltr">1.0.5</span> · نسخة محمولة</p>
+  <a class="qf-btn qf-btn-sm" href="#download">تحميل</a>
+</header>
+
+<section class="qf-hero qf-hero-solo">
+  <div class="qf-hero-copy">
+    <p class="qf-kicker">مراقبة شبكة البيت</p>
+    <h1 class="qf-h1">شوف كل جهاز على الواي فاي، واقطع واحد منهم.</h1>
+    <p class="qf-lede">NetScope بيعمل مسح للشبكة اللي أنت عليها: كل جهاز بعنوانه وماركته واسمه، ومصدر كل معلومة مكتوب جنبها. ولو عايز تمنع جهاز، بيدخل على صفحة الراوتر بتاعتك ويحط عنوانه في قايمة المنع، وبيتأكد إنه اشتغل فعلًا. مفيش تخريب في الشبكة ولا اعتراض للترافيك.</p>
+    <div class="qf-cta">
+      <a class="qf-btn qf-btn-lg" href="https://github.com/AdhamHatem05/netscope/releases/download/v1.0.5/NetScope-1.0.5-win64.zip">حمّل نسخة ويندوز</a>
+      <span class="qf-req"><span dir="ltr">ZIP</span> · 140 ميجابايت · ويندوز 10 أو 11، <span dir="ltr">64-bit</span></span>
+    </div>
+  </div>
+</section>
+
+<section class="qf-section" id="features">
+  <div class="qf-head">
+    <p class="qf-kicker">المميزات</p>
+    <h2 class="qf-h2">ستة حاجات بيعملها</h2>
+  </div>
+  <div class="qf-grid">
+    <article class="qf-card">
+      <span class="qf-card-n">01</span>
+      <h3 class="qf-card-title">اكتشاف الأجهزة</h3>
+      <p class="qf-card-body">بيمسح الشبكة بالـ<span dir="ltr">ping</span>، ويقرا جدول <span dir="ltr">ARP</span>، ويبحث <span dir="ltr">mDNS</span> و<span dir="ltr">SSDP</span>، ويجيب الأسماء بالـ<span dir="ltr">reverse DNS</span>. النتيجة: <span dir="ltr">IP</span>، <span dir="ltr">MAC</span>، الشركة المصنعة من قاعدة <span dir="ltr">IEEE</span> كاملة، الاسم، والموديل لو الجهاز نفسه بيعلن عنه.</p>
+    </article>
+    <article class="qf-card">
+      <span class="qf-card-n">02</span>
+      <h3 class="qf-card-title">كل معلومة ومصدرها جنبها</h3>
+      <p class="qf-card-body">كل خانة مكتوب جنبها جت منين: <span dir="ltr">read</span> يعني الجهاز قالها، «من الاسم» يعني اتوقعت من الاسم، «تخمين» يعني من الشركة المصنعة. جهازك والراوتر معلّمين في القايمة.</p>
+    </article>
+    <article class="qf-card">
+      <span class="qf-card-n">03</span>
+      <h3 class="qf-card-title">المنع من صفحة الراوتر نفسها</h3>
+      <p class="qf-card-body">بيدخل على صفحة الراوتر، يلاقي فلتر الـ<span dir="ltr">MAC</span>، ويضيف أو يشيل العنوان. مفيش <span dir="ltr">ARP spoofing</span>، ولا فصل للجهاز، ولا اعتراض لأي ترافيك.</p>
+    </article>
+    <article class="qf-card">
+      <span class="qf-card-n">04</span>
+      <h3 class="qf-card-title">بيتأكد إن المنع اشتغل</h3>
+      <p class="qf-card-body">بعد ما يبعت، بيرجع يقرا قايمة المنع من الراوتر، وميقولش «تم» غير لو العنوان موجود فعلًا. ولو مش قادر يتأكد، بيقول كده وبيوقف بدل ما يخمّن.</p>
+    </article>
+    <article class="qf-card">
+      <span class="qf-card-n">05</span>
+      <h3 class="qf-card-title">راوترات مدعومة</h3>
+      <p class="qf-card-body"><span dir="ltr">Huawei ONT</span> (HG8245 وHG8546 وEG8145 وفودافون)، <span dir="ltr">ZTE</span> (ZXHN وF660 وF670)، <span dir="ltr">TP-Link</span>، و<span dir="ltr">D-Link</span>. ولو الراوتر مش معروف، بيديك العنوان تنسخه في صفحة الراوتر بنفسك.</p>
+    </article>
+    <article class="qf-card">
+      <span class="qf-card-n">06</span>
+      <h3 class="qf-card-title">باسورد الراوتر في خزنة ويندوز</h3>
+      <p class="qf-card-body">بيتخزن مشفّر في ملف إعدادات البرنامج عن طريق <span dir="ltr">Windows keystore</span> (<span dir="ltr">DPAPI</span>). مفيش أي حاجة بتتبعت لأي مكان غير راوترك على شبكتك.</p>
+    </article>
+  </div>
+  <p class="qf-also">وبيحترم حالة الراوتر: لو فلتر الـ<span dir="ltr">MAC</span> مقفول أو الراوتر في وضع القايمة البيضا، بيرفض يعمل منع لأن ده هيغيّر حاجة كل الأجهزة التانية، وبيقول السبب.</p>
+</section>
+
+<section class="qf-section" id="limits">
+  <div class="qf-head">
+    <p class="qf-kicker">بصراحة</p>
+    <h2 class="qf-h2">اللي البرنامج مش بيعمله</h2>
+    <p class="qf-intro">البرنامج بيقولك حدود المعرفة بدل ما يخمّن. دي التلات حاجات اللي مش هيعملها.</p>
+  </div>
+  <dl class="qf-faq">
+    <div><dt>موديل الموبايل غالبًا مش هيظهر</dt><dd>الموبايل بيبان باسمه (زي <span dir="ltr">Ahmeds-iPhone</span>) وبالشركة من الـ<span dir="ltr">MAC</span>. أجهزة أندرويد مش بتعلن أكتر من كده، فالموديل بيفضل مجهول. أجهزة آبل والتلفزيونات والطابعات والراوترات غالبًا بتعلن عن موديلها.</dd></div>
+    <div><dt>المنع بيعتمد على الراوتر</dt><dd>مفيش راوتر فيه <span dir="ltr">API</span> موحد للموضوع ده. البرنامج مكتوب على صفحات إدارة الراوترات الأربعة اللي فوق، ومش بيقدر يجرب على أجهزة حقيقية غير اللي عنده.</dd></div>
+    <div><dt>بيشوف الشبكة اللي هو عليها بس</dt><dd>الأجهزة اللي على شبكة الضيوف أو على <span dir="ltr">VLAN</span> تانية مش بتظهر.</dd></div>
+  </dl>
+</section>
+
+<section class="qf-section" id="download">
+  <div class="qf-head">
+    <p class="qf-kicker">التحميل</p>
+    <h2 class="qf-h2">نسخة ويندوز محمولة</h2>
+    <p class="qf-intro">فك الضغط، وشغّل <span dir="ltr">NetScope.exe</span>. مفيش تثبيت ولا تسجيل في الجهاز.</p>
+  </div>
+  <div class="qf-downloads qf-downloads-1">
+    <article class="qf-dl qf-dl-main">
+      <p class="qf-dl-os">ويندوز</p>
+      <p class="qf-dl-file" dir="ltr">NetScope-1.0.5-win64.zip</p>
+      <ul class="qf-dl-facts">
+        <li>140 ميجابايت</li>
+        <li>ويندوز 10 أو 11، <span dir="ltr">64-bit</span></li>
+        <li>نسخة محمولة، مفيش تثبيت</li>
+        <li>الإصدار <span dir="ltr">1.0.5</span></li>
+      </ul>
+      <a class="qf-btn qf-btn-lg" href="https://github.com/AdhamHatem05/netscope/releases/download/v1.0.5/NetScope-1.0.5-win64.zip">تحميل لويندوز</a>
+      <p class="qf-dl-note">أول تشغيل ممكن ويندوز يعمل <span dir="ltr">SmartScreen</span> لأن الملف مش موقّع: <span dir="ltr">More info</span> ← <span dir="ltr">Run anyway</span>.</p>
+    </article>
+  </div>
+</section>
+
+<section class="qf-section qf-facts-section" id="requirements">
+  <div class="qf-head">
+    <p class="qf-kicker">المتطلبات</p>
+    <h2 class="qf-h2">اللي محتاجه الجهاز</h2>
+  </div>
+  <dl class="qf-facts">
+    <div><dt>النظام</dt><dd>ويندوز 10 أو 11، <span dir="ltr">64-bit</span></dd></div>
+    <div><dt>التثبيت</dt><dd>مفيش · فولدر محمول فيه <span dir="ltr">NetScope.exe</span></dd></div>
+    <div><dt>الشبكة</dt><dd>لازم يكون على نفس شبكة الأجهزة اللي عايز تشوفها</dd></div>
+    <div><dt>الراوتر</dt><dd>المنع بيشتغل على الأربعة اللي فوق · غير كده بيديك العنوان تنسخه بنفسك</dd></div>
+  </dl>
+</section>
+
+<section class="qf-section" id="faq">
+  <div class="qf-head">
+    <p class="qf-kicker">أسئلة بتتكرر</p>
+    <h2 class="qf-h2">تلات أسئلة</h2>
+  </div>
+  <dl class="qf-faq">
+    <div><dt>بيغيّر حاجة في الراوتر غير قايمة المنع؟</dt><dd>لأ. بيدخل يقرا فلتر الـ<span dir="ltr">MAC</span> ويضيف أو يشيل عنوان، وخلاص. مفيش أي إعداد تاني بيتلمس.</dd></div>
+    <div><dt>ممكن يمنع جهاز من غير الراوتر؟</dt><dd>لأ، ومش بيحاول. مفيش <span dir="ltr">ARP spoofing</span> ولا فصل قسري للجهاز ولا اعتراض للترافيك.</dd></div>
+    <div><dt>بيقدر يعرف مين صاحب الجهاز؟</dt><dd>لأ. بيعرض الاسم اللي الجهاز أو الراوتر بيقوله، والشركة من الـ<span dir="ltr">MAC</span>. الموديل بيظهر بس لو الجهاز نفسه بيعلن عنه.</dd></div>
+  </dl>
+</section>
+
+<footer class="qf-footer">
+  <span>NetScope — مراقبة شبكة البيت</span>
+  <span class="qf-footer-meta">الإصدار <span dir="ltr">1.0.5</span> · 23 ديسمبر 2026 · <a href="https://github.com/AdhamHatem05/netscope">الكود على جيتهاب</a></span>
+</footer>
+
+</div>
+</body>
+</html>
